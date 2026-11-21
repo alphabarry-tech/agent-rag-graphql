@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gestion des documents</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --text: #1d2430;
+      --muted: #5f6b7a;
+      --border: #d9dee5;
+      --accent: #2457c5;
+      --accent-text: #ffffff;
+      --danger: #b42318;
+      --danger-bg: #fdecea;
+      --success-bg: #e8f5ee;
+      --success-text: #17663a;
+      --draft-bg: #eef1f5;
+      --draft-text: #4a5565;
+      --published-bg: #e6f0ff;
+      --published-text: #1f4fb0;
+      --archived-bg: #f2efe9;
+      --archived-text: #6b5b3e;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #12161c;
+        --surface: #1b2129;
+        --text: #e6eaf0;
+        --muted: #9aa5b4;
+        --border: #2e3744;
+        --accent: #6f9bff;
+        --accent-text: #0d1320;
+        --danger: #ff8a80;
+        --danger-bg: #3a1c1a;
+        --success-bg: #173324;
+        --success-text: #8be0ae;
+        --draft-bg: #262e39;
+        --draft-text: #c3cbd6;
+        --published-bg: #1c2d4d;
+        --published-text: #a9c4ff;
+        --archived-bg: #352f25;
+        --archived-text: #dcc9a6;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+
+    h1 { margin: 0 0 4px; font-size: 1.6rem; }
+    h2 { margin: 0 0 16px; font-size: 1.15rem; }
+    .subtitle { margin: 0 0 24px; color: var(--muted); }
+
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    label { display: block; font-weight: 600; margin-bottom: 6px; }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--bg);
+      color: var(--text);
+      font: inherit;
+    }
+
+    textarea {
+      min-height: 220px;
+      resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 14px;
+    }
+
+    .field { margin-bottom: 14px; }
+
+    .row {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 14px;
+    }
+
+    .filters {
+      display: grid;
+      grid-template-columns: 1fr 1fr 2fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 14px;
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+
+    button.danger { color: var(--danger); }
+    button:disabled { opacity: 0.55; cursor: wait; }
+
+    .message {
+      display: none;
+      white-space: pre-line;
+      padding: 10px 14px;
+      border-radius: 7px;
+      margin-bottom: 20px;
+    }
+
+    .message.error { display: block; background: var(--danger-bg); color: var(--danger); }
+    .message.success { display: block; background: var(--success-bg); color: var(--success-text); }
+
+    .table-wrapper { overflow-x: auto; }
+
+    table { width: 100%; border-collapse: collapse; }
+
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .actions button { padding: 5px 10px; font-size: 0.9rem; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .badge.draft { background: var(--draft-bg); color: var(--draft-text); }
+    .badge.published { background: var(--published-bg); color: var(--published-text); }
+    .badge.archived { background: var(--archived-bg); color: var(--archived-text); }
+
+    .empty { color: var(--muted); text-align: center; padding: 24px; }
+    .date { color: var(--muted); white-space: nowrap; }
+
+    dialog {
+      width: min(760px, calc(100% - 32px));
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    dialog::backdrop { background: rgb(0 0 0 / 45%); }
+
+    .dialog-buttons {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    @media (max-width: 700px) {
+      .row, .filters { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Gestion des documents</h1>
+    <p class="subtitle">Politiques et réponses utilisées par l'agent de service client.</p>
+
+    <div id="message" class="message" role="status" aria-live="polite"></div>
+
+    <section>
+      <h2>Nouveau document</h2>
+      <form id="create-form">
+        <div class="row">
+          <div class="field">
+            <label for="title">Titre</label>
+            <input id="title" name="title" required maxlength="200">
+          </div>
+          <div class="field">
+            <label for="category">Catégorie</label>
+            <select id="category" name="category" required></select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="content">Contenu (Markdown)</label>
+          <textarea id="content" name="content" required
+            placeholder="# Politique de retour&#10;&#10;## Délai&#10;&#10;Vous disposez de 30 jours..."></textarea>
+        </div>
+        <button type="submit" class="primary">Créer le brouillon</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>Documents</h2>
+      <div class="filters">
+        <div>
+          <label for="filter-status">Statut</label>
+          <select id="filter-status">
+            <option value="">Tous</option>
+            <option value="draft">Brouillon</option>
+            <option value="published">Publié</option>
+            <option value="archived">Archivé</option>
+          </select>
+        </div>
+        <div>
+          <label for="filter-category">Catégorie</label>
+          <select id="filter-category">
+            <option value="">Toutes</option>
+          </select>
+        </div>
+        <div>
+          <label for="filter-title">Titre contient</label>
+          <input id="filter-title" type="search">
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Titre</th>
+              <th>Catégorie</th>
+              <th>Statut</th>
+              <th>Modifié le</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="documents"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="editor">
+    <form id="edit-form" method="dialog">
+      <h2 id="editor-title">Modifier le contenu</h2>
+      <label for="edit-content">Contenu (Markdown)</label>
+      <textarea id="edit-content" required></textarea>
+      <div class="dialog-buttons">
+        <button type="button" id="cancel-edit">Annuler</button>
+        <button type="submit" class="primary">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const CATEGORIES = {
+      returns: "Retours",
+      shipping: "Livraison",
+      payment: "Paiement",
+      warranty: "Garantie",
+      faq: "FAQ",
+    };
+
+    const STATUSES = {
+      draft: "Brouillon",
+      published: "Publié",
+      archived: "Archivé",
+    };
+
+    const message = document.querySelector("#message");
+    const tableBody = document.querySelector("#documents");
+    const createForm = document.querySelector("#create-form");
+    const editor = document.querySelector("#editor");
+    const editForm = document.querySelector("#edit-form");
+    const editContent = document.querySelector("#edit-content");
+    const filters = {
+      status: document.querySelector("#filter-status"),
+      category: document.querySelector("#filter-category"),
+      title: document.querySelector("#filter-title"),
+    };
+
+    let editedDocumentId = null;
+
+    function fillCategories(select) {
+      for (const [value, label] of Object.entries(CATEGORIES)) {
+        select.append(new Option(label, value));
+      }
+    }
+
+    function showMessage(text, type) {
+      message.textContent = text;
+      message.className = `message ${type}`;
+    }
+
+    function formatError(body, status) {
+      if (typeof body?.detail === "string") {
+        return body.detail;
+      }
+      if (Array.isArray(body?.detail)) {
+        return body.detail
+          .map((error) => `${error.loc.slice(1).join(".")} : ${error.msg}`)
+          .join("\n");
+      }
+      return `Erreur ${status}`;
+    }
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, {
+        headers: { "Content-Type": "application/json" },
+        ...options,
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(formatError(body, response.status));
+      }
+      return body;
+    }
+
+    function formatDate(value) {
+      return new Date(value).toLocaleString("fr-FR", {
+        dateStyle: "short",
+        timeStyle: "short",
+      });
+    }
+
+    function actionButton(label, onClick, className = "") {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.className = className;
+      button.addEventListener("click", () => onClick(button));
+      return button;
+    }
+
+    function cell(content) {
+      const td = document.createElement("td");
+      if (content instanceof Node) {
+        td.append(content);
+      } else {
+        td.textContent = content;
+      }
+      return td;
+    }
+
+    function renderDocuments(documents) {
+      tableBody.replaceChildren();
+
+      if (documents.length === 0) {
+        const row = document.createElement("tr");
+        const empty = cell("Aucun document.");
+        empty.colSpan = 5;
+        empty.className = "empty";
+        row.append(empty);
+        tableBody.append(row);
+        return;
+      }
+
+      for (const doc of documents) {
+        const row = document.createElement("tr");
+
+        const badge = document.createElement("span");
+        badge.className = `badge ${doc.status}`;
+        badge.textContent = STATUSES[doc.status] ?? doc.status;
+
+        const date = cell(formatDate(doc.updated_at));
+        date.className = "date";
+
+        const actions = document.createElement("div");
+        actions.className = "actions";
+
+        if (doc.status !== "archived") {
+          actions.append(actionButton("Modifier", () => openEditor(doc)));
+        }
+        if (doc.status === "draft") {
+          actions.append(actionButton("Publier", (button) => runAction(
+            button, `/documents/${doc.id}/publish`, "Publication…", "Document publié et indexé.",
+          ), "primary"));
+        }
+        if (doc.status !== "archived") {
+          actions.append(actionButton("Archiver", (button) => {
+            if (confirm(`Archiver « ${doc.title} » ? Il ne pourra plus être modifié.`)) {
+              runAction(button, `/documents/${doc.id}/archive`, "Archivage…", "Document archivé.");
+            }
+          }, "danger"));
+        }
+
+        row.append(
+          cell(doc.title),
+          cell(CATEGORIES[doc.category] ?? doc.category),
+          cell(badge),
+          date,
+          cell(actions),
+        );
+        tableBody.append(row);
+      }
+    }
+
+    async function loadDocuments() {
+      const params = new URLSearchParams({ limit: "100" });
+      if (filters.status.value) params.set("status", filters.status.value);
+      if (filters.category.value) params.set("category", filters.category.value);
+      if (filters.title.value.trim()) params.set("title_contains", filters.title.value.trim());
+
+      try {
+        renderDocuments(await api(`/documents?${params}`));
+      } catch (error) {
+        showMessage(error.message, "error");
+      }
+    }
+
+    async function runAction(button, path, pendingLabel, successText) {
+      const label = button.textContent;
+      button.disabled = true;
+      button.textContent = pendingLabel;
+      try {
+        await api(path, { method: "POST" });
+        showMessage(successText, "success");
+        await loadDocuments();
+      } catch (error) {
+        showMessage(error.message, "error");
+        button.disabled = false;
+        button.textContent = label;
+      }
+    }
+
+    function openEditor(doc) {
+      editedDocumentId = doc.id;
+      document.querySelector("#editor-title").textContent = `Modifier « ${doc.title} »`;
+      editContent.value = doc.content;
+      editor.showModal();
+    }
+
+    createForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const submit = createForm.querySelector("button[type=submit]");
+      const data = new FormData(createForm);
+      submit.disabled = true;
+      try {
+        await api("/documents", {
+          method: "POST",
+          body: JSON.stringify({
+            title: data.get("title"),
+            category: data.get("category"),
+            content: data.get("content"),
+          }),
+        });
+        createForm.reset();
+        showMessage("Brouillon créé.", "success");
+        await loadDocuments();
+      } catch (error) {
+        showMessage(error.message, "error");
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    editForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const submit = editForm.querySelector("button[type=submit]");
+      submit.disabled = true;
+      try {
+        await api(`/documents/${editedDocumentId}/content`, {
+          method: "PUT",
+          body: JSON.stringify({ content: editContent.value }),
+        });
+        editor.close();
+        showMessage("Contenu enregistré.", "success");
+        await loadDocuments();
+      } catch (error) {
+        showMessage(error.message, "error");
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    document.querySelector("#cancel-edit").addEventListener("click", () => editor.close());
+
+    let searchTimer;
+    filters.status.addEventListener("change", loadDocuments);
+    filters.category.addEventListener("change", loadDocuments);
+    filters.title.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadDocuments, 300);
+    });
+
+    fillCategories(document.querySelector("#category"));
+    fillCategories(filters.category);
+    loadDocuments();
+  </script>
+</body>
+</html>

@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assistant service client</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --text: #1d2430;
+      --muted: #5f6b7a;
+      --border: #d9dee5;
+      --accent: #2457c5;
+      --accent-text: #ffffff;
+      --user-bg: #2457c5;
+      --user-text: #ffffff;
+      --bot-bg: #eef1f5;
+      --danger: #b42318;
+      --danger-bg: #fdecea;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #12161c;
+        --surface: #1b2129;
+        --text: #e6eaf0;
+        --muted: #9aa5b4;
+        --border: #2e3744;
+        --accent: #6f9bff;
+        --accent-text: #0d1320;
+        --user-bg: #3a63c4;
+        --user-text: #ffffff;
+        --bot-bg: #262e39;
+        --danger: #ff8a80;
+        --danger-bg: #3a1c1a;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 0 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h1 { margin: 0; font-size: 1.25rem; }
+    .subtitle { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
+
+    button {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+
+    button:disabled { opacity: 0.55; cursor: wait; }
+
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .message {
+      max-width: 85%;
+      padding: 10px 14px;
+      border-radius: 14px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .message.user {
+      align-self: flex-end;
+      background: var(--user-bg);
+      color: var(--user-text);
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.assistant {
+      align-self: flex-start;
+      background: var(--bot-bg);
+      border-bottom-left-radius: 4px;
+    }
+
+    .message.error {
+      align-self: stretch;
+      max-width: none;
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    .message.pending { color: var(--muted); font-style: italic; }
+
+    details {
+      margin-top: 8px;
+      white-space: normal;
+      font-size: 0.88rem;
+    }
+
+    summary { cursor: pointer; color: var(--muted); }
+
+    .source {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .source-title { font-weight: 600; }
+    .source-text { color: var(--muted); white-space: pre-wrap; }
+
+    .welcome { color: var(--muted); text-align: center; margin: auto 0; }
+
+    .suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .suggestions button { font-size: 0.9rem; border-radius: 999px; }
+
+    form {
+      display: flex;
+      gap: 10px;
+      padding: 12px 0 18px;
+      border-top: 1px solid var(--border);
+    }
+
+    textarea {
+      flex: 1;
+      min-height: 46px;
+      max-height: 160px;
+      resize: vertical;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Assistant service client</h1>
+        <p class="subtitle">Retours, livraison, paiement, garantie…</p>
+      </div>
+      <button type="button" id="reset">Nouvelle conversation</button>
+    </header>
+
+    <div id="messages" aria-live="polite"></div>
+
+    <form id="chat-form">
+      <label for="question" hidden>Votre question</label>
+      <textarea id="question" maxlength="1000" required
+        placeholder="Posez votre question… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)"></textarea>
+      <button type="submit" class="primary">Envoyer</button>
+    </form>
+  </div>
+
+  <script>
+    // Limites définies dans le schéma ChatRequest de l'API.
+    const MAX_HISTORY = 20;
+    const MAX_MESSAGE_LENGTH = 2000;
+    const SUGGESTIONS = [
+      "Combien de temps ai-je pour retourner un article ?",
+      "Quand serai-je remboursé ?",
+      "Quels sont les délais de livraison ?",
+    ];
+
+    const messages = document.querySelector("#messages");
+    const form = document.querySelector("#chat-form");
+    const input = document.querySelector("#question");
+    const submit = form.querySelector("button[type=submit]");
+
+    let history = [];
+
+    function scrollToBottom() {
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    function addMessage(text, role) {
+      const bubble = document.createElement("div");
+      bubble.className = `message ${role}`;
+      bubble.textContent = text;
+      messages.append(bubble);
+      scrollToBottom();
+      return bubble;
+    }
+
+    function addSources(bubble, sources) {
+      if (sources.length === 0) {
+        return;
+      }
+
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = `Sources (${sources.length})`;
+      details.append(summary);
+
+      for (const source of sources) {
+        const block = document.createElement("div");
+        block.className = "source";
+
+        const title = document.createElement("div");
+        title.className = "source-title";
+        title.textContent = source.headings.join(" › ") || "Sans titre";
+
+        const text = document.createElement("div");
+        text.className = "source-text";
+        text.textContent = source.text;
+
+        block.append(title, text);
+        details.append(block);
+      }
+
+      bubble.append(details);
+    }
+
+    function showWelcome() {
+      const welcome = document.createElement("div");
+      welcome.className = "welcome";
+      welcome.textContent = "Bonjour ! Posez une question sur nos conditions de vente.";
+
+      const suggestions = document.createElement("div");
+      suggestions.className = "suggestions";
+      for (const text of SUGGESTIONS) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = text;
+        button.addEventListener("click", () => ask(text));
+        suggestions.append(button);
+      }
+
+      welcome.append(suggestions);
+      messages.replaceChildren(welcome);
+    }
+
+    function formatError(body, status) {
+      if (typeof body?.detail === "string") {
+        return body.detail;
+      }
+      if (Array.isArray(body?.detail)) {
+        return body.detail.map((error) => error.msg).join("\n");
+      }
+      if (status === 429) {
+        return "Le service est très sollicité. Réessayez dans un instant.";
+      }
+      return `Une erreur est survenue (code ${status}).`;
+    }
+
+    function remember(role, content) {
+      history.push({ role, content: content.slice(0, MAX_MESSAGE_LENGTH) });
+      history = history.slice(-MAX_HISTORY);
+    }
+
+    async function ask(question) {
+      question = question.trim();
+      if (!question || submit.disabled) {
+        return;
+      }
+
+      messages.querySelector(".welcome")?.remove();
+      addMessage(question, "user");
+      input.value = "";
+      submit.disabled = true;
+      const pending = addMessage("L'assistant réfléchit…", "assistant pending");
+
+      try {
+        const response = await fetch("/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question, history }),
+        });
+        const body = await response.json().catch(() => null);
+        if (!response.ok) {
+          throw new Error(formatError(body, response.status));
+        }
+
+        pending.className = "message assistant";
+        pending.textContent = body.answer;
+        addSources(pending, body.sources);
+
+        remember("user", question);
+        remember("assistant", body.answer);
+      } catch (error) {
+        pending.remove();
+        addMessage(error.message, "error");
+      } finally {
+        submit.disabled = false;
+        input.focus();
+        scrollToBottom();
+      }
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      ask(input.value);
+    });
+
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        ask(input.value);
+      }
+    });
+
+    document.querySelector("#reset").addEventListener("click", () => {
+      history = [];
+      showWelcome();
+      input.focus();
+    });
+
+    showWelcome();
+  </script>
+</body>
+</html>
