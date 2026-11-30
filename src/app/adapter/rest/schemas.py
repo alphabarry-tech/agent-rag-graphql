@@ -1,11 +1,19 @@
 from datetime import datetime
 from uuid import UUID
 
+<<<<<<< HEAD
 from pydantic import BaseModel, ConfigDict,Field
 
 from app.domain.knowledge_document import DocumentCategory, DocumentStatus
 from app.domain.chat import ChatRole
 from app.domain.document_chunk import RetrievedChunk
+=======
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.domain.chat import ChatRole
+from app.domain.knowledge_document import DocumentCategory, DocumentStatus
+
+>>>>>>> 02dbd83 (Base de connaissance, RAG, boutique et migration Alembic)
 
 class DocumentCreateRequest(BaseModel):
     title: str
@@ -28,6 +36,10 @@ class DocumentResponse(BaseModel):
 class DocumentContentUpdateRequest(BaseModel):
     content: str
 
+<<<<<<< HEAD
+=======
+
+>>>>>>> 02dbd83 (Base de connaissance, RAG, boutique et migration Alembic)
 class ChatMessageSchema(BaseModel):
     role: ChatRole
     content: str = Field(min_length=1, max_length=2000)
@@ -46,4 +58,8 @@ class SourceResponse(BaseModel):
 
 class ChatResponse(BaseModel):
     answer: str
+<<<<<<< HEAD
     sources: list[SourceResponse]
+=======
+    sources: list[SourceResponse]
+>>>>>>> 02dbd83 (Base de connaissance, RAG, boutique et migration Alembic)
