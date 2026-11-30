@@ -7,16 +7,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapter.langchain.text_chunker import LangChainTextChunker
 from app.adapter.litellm.chat_model import LiteLLMChatModel
+from app.adapter.postgres.customer_repository import PostgresCustomerRepository
 from app.adapter.postgres.document_repository import PostgresDocumentRepository
+from app.adapter.postgres.order_repository import PostgresOrderRepository
+from app.adapter.postgres.product_repository import PostgresProductRepository
 from app.adapter.postgres.unit_of_work import SqlAlchemyUnitOfWork
 from app.adapter.postgres.vector_store import PgVectorStore
+from app.adapter.system.clock import SystemClock
 from app.adapter.voyage.embedder import VoyageEmbedder
 from app.application.ports.chat_model import ChatModel
+from app.application.ports.clock import Clock
 from app.application.ports.embedder import Embedder
 from app.application.ports.text_chunker import TextChunker
 from app.application.ports.vector_store import VectorStore
+from app.application.services.catalog_service import CatalogService
+from app.application.services.customer_service import CustomerService
 from app.application.services.document_index_service import DocumentIndexingService
 from app.application.services.knowledge_base_service import KnowledgeBaseService
+from app.application.services.order_service import OrderService
 from app.application.services.support_chat_service import SupportChatService
 from app.config import Settings
 
@@ -52,6 +60,7 @@ def get_vector_store(session: SessionDep) -> VectorStore:
     return PgVectorStore(session)
 
 
+@lru_cache
 def get_chat_model() -> ChatModel:
     settings = get_settings()
     return LiteLLMChatModel(
@@ -91,3 +100,38 @@ DocumentIndexingServiceDep = Annotated[
 ]
 
 SupportChatServiceDep = Annotated[SupportChatService, Depends(get_service_support_chat)]
+
+
+# --- Boutique -------------------------------------------------------------------
+# Chaque service reçoit des repositories et un Unit of Work construits sur LA MÊME
+# session : tout ce qu'un cas d'usage écrit est validé par un seul commit.
+
+
+@lru_cache
+def get_clock() -> Clock:
+    return SystemClock()
+
+
+def get_catalog_service(session: SessionDep) -> CatalogService:
+    return CatalogService(PostgresProductRepository(session), SqlAlchemyUnitOfWork(session))
+
+
+def get_customer_service(session: SessionDep) -> CustomerService:
+    return CustomerService(PostgresCustomerRepository(session), SqlAlchemyUnitOfWork(session))
+
+
+def get_order_service(
+    session: SessionDep, clock: Annotated[Clock, Depends(get_clock)]
+) -> OrderService:
+    return OrderService(
+        orders=PostgresOrderRepository(session),
+        products=PostgresProductRepository(session),
+        customers=PostgresCustomerRepository(session),
+        uow=SqlAlchemyUnitOfWork(session),
+        clock=clock,
+    )
+
+
+CatalogServiceDep = Annotated[CatalogService, Depends(get_catalog_service)]
+CustomerServiceDep = Annotated[CustomerService, Depends(get_customer_service)]
+OrderServiceDep = Annotated[OrderService, Depends(get_order_service)]

@@ -8,11 +8,7 @@ from app.adapter.rest.schemas import (
     DocumentCreateRequest,
     DocumentResponse,
 )
-<<<<<<< HEAD
-from app.dependencies import ServiceDep,SupportChatServiceDep
-=======
 from app.dependencies import ServiceDep
->>>>>>> 02dbd83 (Base de connaissance, RAG, boutique et migration Alembic)
 from app.domain.knowledge_document import (
     DocumentCategory,
     DocumentCriteria,
@@ -68,8 +64,4 @@ async def publish(document_id: UUID, service: ServiceDep) -> KnowledgeDocument:
 
 @router.post("/{document_id}/archive", response_model=DocumentResponse)
 async def archive(document_id: UUID, service: ServiceDep) -> KnowledgeDocument:
-<<<<<<< HEAD
     return await service.archive_document(document_id)
-=======
-    return await service.archive_document(document_id)
->>>>>>> 02dbd83 (Base de connaissance, RAG, boutique et migration Alembic)

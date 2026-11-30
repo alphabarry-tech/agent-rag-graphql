@@ -9,13 +9,7 @@ router = APIRouter(prefix="/chat", tags=["chat"])
 
 @router.post("", response_model=ChatResponse)
 async def chat(body: ChatRequest, service: SupportChatServiceDep) -> ChatResponse:
-<<<<<<< HEAD
-    history = [
-        ChatMessage(role=message.role, content=message.content) for message in body.history
-    ]
-=======
     history = [ChatMessage(role=message.role, content=message.content) for message in body.history]
->>>>>>> 02dbd83 (Base de connaissance, RAG, boutique et migration Alembic)
     answer = await service.answer(body.question, history)
 
     return ChatResponse(
